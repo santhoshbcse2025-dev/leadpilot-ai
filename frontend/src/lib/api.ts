@@ -135,6 +135,37 @@ export interface ReviewItem {
   lead_simulation_mode: number | boolean;
 }
 
+export interface EvalRunSummary {
+  file: string;
+  dataset: string;
+  run_label: string;
+  prompt_version: string;
+  model: string;
+  score_accuracy: number;
+  hot_recall_count: string;
+  hot_recall_pct: number;
+  field_accuracy: number;
+  routing_correctness: number;
+  duplicate_correctness: number;
+  cost_per_lead_usd: number;
+}
+
+export interface AnalyticsData {
+  total_leads: number;
+  category_counts: Record<string, number>;
+  status_counts: Record<string, number>;
+  source_counts: Record<string, number>;
+  model_counts: Record<string, number>;
+  avg_score: number | null;
+  avg_confidence: number | null;
+  total_tokens: number;
+  avg_latency_ms: number;
+  bookings_count: number;
+  open_reviews: number;
+  open_errors: number;
+  eval_runs: EvalRunSummary[];
+}
+
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
@@ -154,6 +185,7 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   getSystemStatus: () => req<SystemStatus>("/system/status"),
   getDemoCases: () => req<DemoCase[]>("/demo-cases"),
+  getAnalytics: () => req<AnalyticsData>("/analytics"),
   submitEnquiry: (body: {
     source: "instagram" | "website";
     event_id: string;

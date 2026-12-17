@@ -16,7 +16,7 @@ LeadPilot AI automates inbound enquiry **Capture -> Qualify -> Store -> Score ->
    - Incomplete leads receive at most 2 clarifying questions; unanswered leads in `Awaiting Reply` after `CLARIFICATION_TIMEOUT_HOURS` (default `24h`) are conservatively re-scored (`-15` penalty, blocked from `HOT`).
    - Audited human review actions (`accept`, `reject`, `edit`, `escalate`) plus error-queue retry (`POST /errors/retry`) and JSONL dead-letter fallback (`leadpilot_errors.jsonl`).
 6. **Evaluation (`eval/`):** Synthetic `dev.jsonl` (18 cases) and frozen `heldout.jsonl` (32 cases) plus `eval/run_eval.py` (fresh temp SQLite DB per run, real-LLM enforcement, dated pricing).
-7. **Minimal UI (`frontend/`):** 3-page Next.js + Tailwind dashboard (Lead Simulator, Leads CRM + Detail Drawer, Human Review Queue). *Status: scaffolded in `frontend/`, awaiting Node.js installation to build and browser-test.*
+7. **Minimal UI (`frontend/`):** 3-page Next.js + Tailwind dashboard (Lead Simulator, Leads CRM + SQLite Analytics Charts & Detail Drawer, Human Review Queue) backed by `GET /analytics`, `/demo-cases`, `/leads`, `/reviews`. *Built with `next build` (Node.js `v26.15.0`) and verified HTTP 200 SSR + live API E2E across all routes.*
 
 ---
 
@@ -73,7 +73,7 @@ npm run dev                          # UI at http://127.0.0.1:3000
 - **Backend unit & integration tests:** `30 passed, 0 failed, 0 skipped` (`python -m pytest -p no:langsmith -v`).
 - **Live HTTP `uvicorn` smoke test:** Verified over TCP HTTP (`/health`, `/config/slots`, `/webhooks/enquiry`, `/leads`, `/leads/{id}`, `/reviews`, `/reviews/{id}/action`, `/bookings`, `429` rate limit).
 - **Live LLM evaluation (`eval/run_eval.py`):** Harness implemented and tested with `httpx.MockTransport`; **not yet run against a live LLM** because `.env` has not been populated with an API key yet.
-- **Next.js UI (`frontend/`):** Code implemented across 3 pages; **not yet built (`next build`) or browser-tested** because Node.js is not installed on the current machine.
+- **Next.js UI (`frontend/`):** Built cleanly (`npm run build`, 0 errors on Node.js `v26.15.0`) and verified HTTP 200 SSR + live HTTP end-to-end flows (`/demo-cases`, `/webhooks/enquiry` for Hot/Warm/Cold/Adversarial + slot booking, `/analytics` SQLite charts, `/leads`, `/reviews`) against `uvicorn` + `next start`; interactive Chrome DevTools click automation did not run because `chrome://inspect/#remote-debugging` (`DevToolsActivePort`) was not enabled on Chrome.
 
 ---
 

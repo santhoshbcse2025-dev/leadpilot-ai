@@ -190,3 +190,64 @@ def system_status():
         "model": prov.model_name,
         "prompt_version": os.getenv("LLM_PROMPT_VERSION", "v2"),
     }
+
+
+@app.get("/analytics")
+def get_analytics():
+    """Live CRM, model usage, and real evaluation file metrics (zero hardcoded data)."""
+    repo_root = Path(__file__).resolve().parents[2]
+    with transaction(_db_path()) as con:
+        total_leads = con.execute("SELECT COUNT(*) FROM leads").fetchone()[0]
+        cat_rows = con.execute("SELECT COALESCE(category, 'UNSCORED') AS k, COUNT(*) AS c FROM leads GROUP BY k").fetchall()
+        status_rows = con.execute("SELECT status AS k, COUNT(*) AS c FROM leads GROUP BY k").fetchall()
+        src_rows = con.execute("SELECT source AS k, COUNT(*) AS c FROM leads GROUP BY k").fetchall()
+        model_rows = con.execute("SELECT COALESCE(model, 'none') AS k, COUNT(*) AS c FROM leads GROUP BY k").fetchall()
+        avg_row = con.execute("SELECT AVG(score) AS avg_score, AVG(confidence) AS avg_conf FROM leads WHERE score IS NOT NULL").fetchone()
+        audit_row = con.execute("SELECT COALESCE(SUM(total_tokens),0) AS tokens, AVG(latency_ms) AS avg_lat FROM audit").fetchone()
+        bookings_count = con.execute("SELECT COUNT(*) FROM bookings WHERE status='confirmed'").fetchone()[0]
+        open_reviews = con.execute("SELECT COUNT(*) FROM reviews WHERE state='open'").fetchone()[0]
+        open_errors = con.execute("SELECT COUNT(*) FROM errors WHERE status='open'").fetchone()[0]
+
+    category_counts = {"HOT": 0, "WARM": 0, "COLD": 0, "UNSCORED": 0}
+    for r in cat_rows:
+        category_counts[r["k"]] = r["c"]
+
+    eval_runs = []
+    results_dir = repo_root / "eval" / "results"
+    if results_dir.is_dir():
+        for fp in sorted(results_dir.glob("*_metrics.json")):
+            try:
+                data = json.loads(fp.read_text(encoding="utf-8"))
+                for pv, metrics in (data.get("results") or {}).items():
+                    eval_runs.append({
+                        "file": fp.name,
+                        "dataset": data.get("dataset"),
+                        "run_label": data.get("run_label"),
+                        "prompt_version": pv,
+                        "model": metrics.get("model"),
+                        "score_accuracy": metrics.get("score_accuracy"),
+                        "hot_recall_count": metrics.get("hot_recall_count"),
+                        "hot_recall_pct": metrics.get("hot_recall_pct"),
+                        "field_accuracy": metrics.get("field_accuracy"),
+                        "routing_correctness": metrics.get("routing_correctness"),
+                        "duplicate_correctness": metrics.get("duplicate_correctness"),
+                        "cost_per_lead_usd": metrics.get("cost_per_lead_usd"),
+                    })
+            except (OSError, json.JSONDecodeError):
+                continue
+
+    return {
+        "total_leads": total_leads,
+        "category_counts": category_counts,
+        "status_counts": {r["k"]: r["c"] for r in status_rows},
+        "source_counts": {r["k"]: r["c"] for r in src_rows},
+        "model_counts": {r["k"]: r["c"] for r in model_rows},
+        "avg_score": round(float(avg_row["avg_score"]), 1) if avg_row["avg_score"] is not None else None,
+        "avg_confidence": round(float(avg_row["avg_conf"]), 2) if avg_row["avg_conf"] is not None else None,
+        "total_tokens": int(audit_row["tokens"] or 0),
+        "avg_latency_ms": round(float(audit_row["avg_lat"]), 1) if audit_row["avg_lat"] is not None else 0.0,
+        "bookings_count": bookings_count,
+        "open_reviews": open_reviews,
+        "open_errors": open_errors,
+        "eval_runs": eval_runs,
+    }

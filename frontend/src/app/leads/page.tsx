@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { api, LeadDetail, LeadSummary } from "@/lib/api";
+import { AnalyticsData, api, LeadDetail, LeadSummary } from "@/lib/api";
+import { AnalyticsCharts } from "@/components/AnalyticsCharts";
 import { CategoryBadge, ExtractorBadge, StatusPill } from "@/components/Badges";
 
 export default function LeadsPage() {
   const [leads, setLeads] = useState<LeadSummary[]>([]);
+  const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [source, setSource] = useState("");
@@ -19,12 +21,16 @@ export default function LeadsPage() {
     setLoading(true);
     setError(null);
     try {
-      const data = await api.listLeads({
-        search: search || undefined,
-        category: category || undefined,
-        source: source || undefined,
-      });
+      const [data, stats] = await Promise.all([
+        api.listLeads({
+          search: search || undefined,
+          category: category || undefined,
+          source: source || undefined,
+        }),
+        api.getAnalytics(),
+      ]);
       setLeads(data);
+      setAnalytics(stats);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -68,6 +74,9 @@ export default function LeadsPage() {
           Refresh
         </button>
       </div>
+
+      {/* Analytics & Charts (live from SQLite) */}
+      {analytics && <AnalyticsCharts data={analytics} />}
 
       {/* Search & Filters */}
       <div className="grid gap-3 rounded-xl border border-slate-800/80 bg-navy-900/75 p-4 sm:grid-cols-4">

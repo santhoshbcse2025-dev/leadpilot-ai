@@ -51,3 +51,12 @@ def test_demo_cases_and_extractor_model_metadata_across_api(tmp_path, monkeypatc
     detail = main.get_lead(leads[0]["id"])
     assert len(detail["audit"]) >= 1
     assert detail["model"] == detail["audit"][-1]["model"]
+
+    analytics = main.get_analytics()
+    assert analytics["total_leads"] == 4
+    assert analytics["category_counts"]["HOT"] == 1
+    assert analytics["category_counts"]["WARM"] == 2
+    assert analytics["category_counts"]["COLD"] == 1
+    assert analytics["source_counts"]["website"] == 2
+    assert analytics["source_counts"]["instagram"] == 2
+    assert isinstance(analytics["eval_runs"], list)

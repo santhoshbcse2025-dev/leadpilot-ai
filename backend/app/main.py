@@ -8,8 +8,10 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from . import booking, llm, pipeline, reviews
+from . import auth, booking, llm, ml_model, pipeline, reviews
+from .auth import LoginRequest, RegisterRequest
 from .db import DatabaseWriteError, transaction
+from .ml_model import MLPredictRequest
 from .ratelimit import RateLimiter
 from .reviews import ReviewActionRequest
 from .schemas import Inbound
@@ -31,6 +33,7 @@ rate_limiter = _build_limiter()
 async def lifespan(app: FastAPI):
     db_path = os.getenv("LEADPILOT_DB", DB)
     try:
+        auth.ensure_default_admin(db_path)
         pipeline.recover_pending_outbound(db_path)
     except DatabaseWriteError:
         pass
@@ -250,4 +253,55 @@ def get_analytics():
         "open_reviews": open_reviews,
         "open_errors": open_errors,
         "eval_runs": eval_runs,
+        "ml_metrics": ml_model.get_ml_metrics(),
     }
+
+
+def _extract_bearer(request: Request) -> str:
+    header = request.headers.get("authorization", "")
+    if header.lower().startswith("bearer "):
+        return header.split(" ", 1)[1].strip()
+    return ""
+
+
+@app.post("/auth/register")
+def register(req: RegisterRequest):
+    try:
+        return auth.register_user(req, _db_path())
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+
+
+@app.post("/auth/login")
+def login(req: LoginRequest):
+    try:
+        return auth.login_user(req, _db_path())
+    except PermissionError as exc:
+        raise HTTPException(status_code=401, detail=str(exc))
+
+
+@app.get("/auth/me")
+def me(request: Request):
+    user = auth.get_session_user(_extract_bearer(request), _db_path())
+    if user is None:
+        raise HTTPException(status_code=401, detail="Invalid or expired session")
+    return {"user": user}
+
+
+@app.post("/auth/logout")
+def logout(request: Request):
+    auth.logout_user(_extract_bearer(request), _db_path())
+    return {"logged_out": True}
+
+
+@app.get("/ml/metrics")
+def ml_metrics():
+    return ml_model.get_ml_metrics()
+
+
+@app.post("/ml/predict")
+def ml_predict(req: MLPredictRequest):
+    try:
+        return ml_model.predict_lead_probability(req)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))

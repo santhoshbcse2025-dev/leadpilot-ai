@@ -95,6 +95,20 @@ CREATE TABLE IF NOT EXISTS audit(
   rubric TEXT,
   at TEXT
 );
+CREATE TABLE IF NOT EXISTS users(
+  id INTEGER PRIMARY KEY,
+  email TEXT UNIQUE,
+  name TEXT,
+  role TEXT DEFAULT 'reviewer',
+  password_hash TEXT,
+  created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS sessions(
+  token TEXT PRIMARY KEY,
+  user_id INTEGER,
+  created_at TEXT,
+  expires_at TEXT
+);
 """
 
 MIGRATIONS = {

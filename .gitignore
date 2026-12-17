@@ -13,3 +13,7 @@ venv/
 node_modules/
 dist/
 .next/
+data/kaggle/*.csv
+data/kaggle/*.zip
+models/*.keras
+models/*.h5

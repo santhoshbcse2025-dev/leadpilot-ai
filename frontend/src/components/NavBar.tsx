@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { api, SystemStatus } from "@/lib/api";
+import { api, AuthUser, SystemStatus } from "@/lib/api";
 
 const NAV_ITEMS = [
   { href: "/", label: "Lead Simulator" },
@@ -11,7 +11,7 @@ const NAV_ITEMS = [
   { href: "/reviews", label: "Human Review" },
 ];
 
-export function NavBar() {
+export function NavBar({ user, onLogout }: { user?: AuthUser; onLogout?: () => void }) {
   const pathname = usePathname();
   const [sys, setSys] = useState<SystemStatus | null>(null);
   const [err, setErr] = useState(false);
@@ -86,6 +86,20 @@ export function NavBar() {
             <span className="rounded-full border border-slate-800 bg-navy-900 px-3 py-1 text-xs text-slate-400">
               Checking backend…
             </span>
+          )}
+          {user && (
+            <div className="flex items-center gap-2 rounded-full border border-slate-800 bg-navy-900 px-3 py-1 text-xs text-slate-300">
+              <span>{user.name}</span>
+              {onLogout && (
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  className="font-semibold text-violet-300 hover:text-white"
+                >
+                  Logout
+                </button>
+              )}
+            </div>
           )}
         </div>
       </div>

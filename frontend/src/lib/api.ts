@@ -150,6 +150,34 @@ export interface EvalRunSummary {
   cost_per_lead_usd: number;
 }
 
+export interface AuthUser {
+  id: number;
+  email: string;
+  name: string;
+  role: string;
+}
+
+export interface MLMetrics {
+  trained: boolean;
+  model_file: string;
+  kaggle_csv_present?: boolean;
+  expected_kaggle_path?: string;
+  kaggle_dataset_url?: string;
+  expected_mix?: string;
+  algorithm?: string;
+  kaggle_rows?: number;
+  synthetic_rows?: number;
+  kaggle_share_pct?: number;
+  synthetic_share_pct?: number;
+  test_accuracy?: number;
+  test_precision?: number;
+  test_recall?: number;
+  test_f1?: number;
+  test_auc?: number;
+  confusion_matrix?: { tp: number; fp: number; tn: number; fn: number };
+  history?: { accuracy: number[]; val_accuracy: number[]; loss: number[]; val_loss: number[] };
+}
+
 export interface AnalyticsData {
   total_leads: number;
   category_counts: Record<string, number>;
@@ -164,14 +192,17 @@ export interface AnalyticsData {
   open_reviews: number;
   open_errors: number;
   eval_runs: EvalRunSummary[];
+  ml_metrics?: MLMetrics;
 }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = typeof window !== "undefined" ? localStorage.getItem("leadpilot_token") : null;
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
     cache: "no-store",
     headers: {
       "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init?.headers || {}),
     },
   });
@@ -183,6 +214,19 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  login: (email: string, password: string) =>
+    req<{ token: string; user: AuthUser }>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    }),
+  register: (name: string, email: string, password: string) =>
+    req<{ token: string; user: AuthUser }>("/auth/register", {
+      method: "POST",
+      body: JSON.stringify({ name, email, password }),
+    }),
+  me: () => req<{ user: AuthUser }>("/auth/me"),
+  logout: () => req<{ logged_out: boolean }>("/auth/logout", { method: "POST" }),
+  getMLMetrics: () => req<MLMetrics>("/ml/metrics"),
   getSystemStatus: () => req<SystemStatus>("/system/status"),
   getDemoCases: () => req<DemoCase[]>("/demo-cases"),
   getAnalytics: () => req<AnalyticsData>("/analytics"),

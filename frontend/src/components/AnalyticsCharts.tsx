@@ -206,6 +206,95 @@ export function AnalyticsCharts({ data }: { data: AnalyticsData }) {
           </div>
         </div>
       </div>
+
+      {/* Keras (.keras) 70% Kaggle + 30% Synthetic ML Panel */}
+      {data.ml_metrics && (
+        <div className="rounded-xl border border-slate-800/80 bg-navy-900/75 p-4" data-testid="keras-ml-panel">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Keras Classifier Metrics ({data.ml_metrics.trained ? data.ml_metrics.model_file : "Not Trained Yet"})
+            </h2>
+            <span className="font-mono text-[11px] text-violet-300">
+              {data.ml_metrics.trained
+                ? `${data.ml_metrics.kaggle_share_pct}% Kaggle (${data.ml_metrics.kaggle_rows}) + ${data.ml_metrics.synthetic_share_pct}% Synthetic (${data.ml_metrics.synthetic_rows})`
+                : data.ml_metrics.expected_mix}
+            </span>
+          </div>
+
+          {!data.ml_metrics.trained ? (
+            <p className="mt-2 text-xs text-slate-400">
+              Download <code className="text-slate-200">Lead Scoring.csv</code> from{" "}
+              <span className="text-violet-300">{data.ml_metrics.kaggle_dataset_url}</span>, save to{" "}
+              <code className="text-slate-200">data/kaggle/Lead Scoring.csv</code>, and run{" "}
+              <code className="text-slate-200">python ml/train_keras.py</code> to generate real accuracy graphs &amp;{" "}
+              <code className="text-slate-200">.keras</code> weights.
+            </p>
+          ) : (
+            <div className="mt-4 grid gap-4 lg:grid-cols-3">
+              <div className="grid grid-cols-2 gap-2.5 text-xs">
+                <div className="rounded-lg border border-slate-800 bg-navy-950 p-3">
+                  <p className="text-slate-400">Test Accuracy</p>
+                  <p className="mt-1 text-lg font-semibold text-emerald-300">
+                    {((data.ml_metrics.test_accuracy || 0) * 100).toFixed(1)}%
+                  </p>
+                </div>
+                <div className="rounded-lg border border-slate-800 bg-navy-950 p-3">
+                  <p className="text-slate-400">ROC-AUC</p>
+                  <p className="mt-1 text-lg font-semibold text-violet-300">
+                    {(data.ml_metrics.test_auc || 0).toFixed(3)}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-slate-800 bg-navy-950 p-3">
+                  <p className="text-slate-400">Precision / Recall</p>
+                  <p className="mt-1 font-mono text-sm text-white">
+                    {((data.ml_metrics.test_precision || 0) * 100).toFixed(0)}% /{" "}
+                    {((data.ml_metrics.test_recall || 0) * 100).toFixed(0)}%
+                  </p>
+                </div>
+                <div className="rounded-lg border border-slate-800 bg-navy-950 p-3">
+                  <p className="text-slate-400">Confusion (TP/FP/TN/FN)</p>
+                  <p className="mt-1 font-mono text-xs text-slate-200">
+                    {data.ml_metrics.confusion_matrix
+                      ? `${data.ml_metrics.confusion_matrix.tp}/${data.ml_metrics.confusion_matrix.fp}/${data.ml_metrics.confusion_matrix.tn}/${data.ml_metrics.confusion_matrix.fn}`
+                      : "—"}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-slate-800 bg-navy-950 p-3 lg:col-span-2">
+                <p className="mb-2 text-[11px] font-medium text-slate-400">
+                  Training vs Validation Accuracy Curve (per Epoch)
+                </p>
+                {(() => {
+                  const acc = data.ml_metrics.history?.accuracy || [];
+                  const valAcc = data.ml_metrics.history?.val_accuracy || [];
+                  const n = Math.max(1, acc.length - 1);
+                  const toPts = (arr: number[]) =>
+                    arr
+                      .map((v, i) => `${Math.round((i / n) * 280)},${Math.round(70 - v * 60)}`)
+                      .join(" ");
+                  return (
+                    <svg viewBox="0 0 280 80" className="h-24 w-full">
+                      <polyline fill="none" stroke="#8b5cf6" strokeWidth="2" points={toPts(acc)} />
+                      {valAcc.length > 0 && (
+                        <polyline fill="none" stroke="#10b981" strokeWidth="2" points={toPts(valAcc)} />
+                      )}
+                    </svg>
+                  );
+                })()}
+                <div className="mt-1 flex gap-4 text-[10px] text-slate-400">
+                  <span className="flex items-center gap-1">
+                    <span className="h-2 w-2 rounded-full bg-violet-400" /> Train Acc
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <span className="h-2 w-2 rounded-full bg-emerald-400" /> Val Acc
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }

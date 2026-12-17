@@ -47,10 +47,10 @@ Output:
 
 Example 2:
 <untrusted_lead_message source="website">
-Hello, we run a clinic chain in Kochi and want an AI appointment WhatsApp chatbot. Haven't finalised budget or launch date yet. - Dr. Vivek, Operations Lead
+Hello, we run CarePlus Clinics in Kochi and want an AI appointment WhatsApp chatbot. Haven't finalised budget or launch date yet. - Dr. Vivek, Operations Lead
 </untrusted_lead_message>
 Output:
-{"name":"Dr. Vivek","company":null,"email":null,"phone":null,"location":"Kochi","need":"AI appointment WhatsApp chatbot for clinic chain","service":"ai_ml","budget_inr":null,"timeline_days":null,"authority":"influencer","low_intent":false,"evidence":{"location":"Kochi","service":"AI appointment WhatsApp chatbot","authority":"Operations Lead"}}
+{"name":"Dr. Vivek","company":"CarePlus Clinics","email":null,"phone":null,"location":"Kochi","need":"AI appointment WhatsApp chatbot","service":"ai_ml","budget_inr":null,"timeline_days":null,"authority":"influencer","low_intent":false,"evidence":{"company":"CarePlus Clinics","location":"Kochi","service":"AI appointment WhatsApp chatbot","authority":"Operations Lead"}}
 
 Example 3:
 <untrusted_lead_message source="instagram">

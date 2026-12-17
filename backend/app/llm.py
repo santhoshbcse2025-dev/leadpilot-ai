@@ -70,6 +70,10 @@ class LLMConfigError(RuntimeError):
 class TransientLLMError(RuntimeError):
     """Retryable transport, timeout, or upstream 429/5xx error."""
 
+    def __init__(self, message: str, *, retry_after: float | None = None):
+        super().__init__(message)
+        self.retry_after = retry_after
+
 
 class PermanentLLMError(RuntimeError):
     """Non-retryable client/auth/configuration HTTP error."""
@@ -177,7 +181,14 @@ class HTTPProvider:
             return
         msg = f"HTTP {resp.status_code} from {self.provider}"
         if resp.status_code in RETRYABLE_STATUS_CODES:
-            raise TransientLLMError(msg)
+            retry_after: float | None = None
+            raw_ra = resp.headers.get("Retry-After")
+            if raw_ra:
+                try:
+                    retry_after = max(0.0, float(raw_ra))
+                except ValueError:
+                    retry_after = None
+            raise TransientLLMError(msg, retry_after=retry_after)
         raise PermanentLLMError(msg)
 
     def _call_openai(self, client: httpx.Client, system_prompt: str, user_prompt: str) -> LLMRawResponse:
@@ -353,12 +364,13 @@ def qualify(
     sender_handle: str | None = None,
     timeout: float | None = None,
     max_retries: int | None = None,
-    backoff_base: float = 0.2,
+    backoff_base: float | None = None,
 ) -> QualificationResult:
     """Run LLM extraction with timeout, bounded retries, and at most one repair attempt."""
     pv = prompt_version or os.getenv("LLM_PROMPT_VERSION", "v2").strip() or "v2"
     req_timeout = timeout if timeout is not None else float(os.getenv("LLM_TIMEOUT_SECONDS", "15.0"))
     retries = max_retries if max_retries is not None else int(os.getenv("LLM_MAX_RETRIES", "2"))
+    base_delay = backoff_base if backoff_base is not None else float(os.getenv("LLM_BACKOFF_SECONDS", "0.5"))
 
     tpl, sys_prompt, usr_prompt = prompts.render_prompt(
         pv,
@@ -385,8 +397,9 @@ def qualify(
                 return resp
             except TransientLLMError as exc:
                 last_exc = exc
-                if attempt < retries and backoff_base > 0:
-                    time.sleep(backoff_base * (2**attempt))
+                if attempt < retries and (base_delay > 0 or exc.retry_after):
+                    delay = max(exc.retry_after or 0.0, base_delay * (2**attempt))
+                    time.sleep(min(delay, 60.0))
         raise last_exc or TransientLLMError("Unknown transient LLM failure")
 
     repair_attempted = False

@@ -303,7 +303,7 @@ def ml_metrics():
 def ml_predict(req: MLPredictRequest):
     try:
         return ml_model.predict_lead_probability(req)
-    except FileNotFoundError as exc:
+    except (FileNotFoundError, ModuleNotFoundError) as exc:
         raise HTTPException(status_code=503, detail=str(exc))
 
 

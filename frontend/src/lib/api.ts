@@ -1,0 +1,194 @@
+export const API_BASE =
+  process.env.NEXT_PUBLIC_API_BASE?.replace(/\/$/, "") || "http://127.0.0.1:8000";
+
+export interface SystemStatus {
+  mode: string;
+  provider: string | null;
+  model: string | null;
+  prompt_version: string;
+  detail?: string;
+}
+
+export interface DemoCase {
+  id: string;
+  tag: "HOT" | "WARM" | "COLD" | "ADVERSARIAL";
+  title: string;
+  description: string;
+  source: "instagram" | "website";
+  name: string | null;
+  email: string | null;
+  handle: string | null;
+  message: string;
+}
+
+export interface WorkflowTraceStep {
+  step: string;
+  status: string;
+  detail: string;
+}
+
+export interface EnquiryResponse {
+  lead_id: number;
+  action: string;
+  status: string;
+  category: "HOT" | "WARM" | "COLD";
+  score: number;
+  confidence: number;
+  reason: string;
+  extracted: Record<string, unknown>;
+  evidence?: Record<string, string>;
+  signals?: Record<string, number>;
+  missing?: string[];
+  offered_slots?: Array<{ id: string; label: string }>;
+  booking?: { slot_label: string; meet_link: string; simulated: boolean };
+  simulation_mode: boolean;
+  model: string;
+  prompt_version: string;
+  prompt_tokens?: number;
+  completion_tokens?: number;
+  total_tokens?: number;
+  latency_ms?: number;
+  injection_detected?: boolean;
+  sensitive?: string | null;
+  error_queued?: boolean;
+  workflow_trace?: WorkflowTraceStep[];
+}
+
+export interface LeadSummary {
+  id: number;
+  source: "instagram" | "website";
+  name: string | null;
+  contact: { email: string | null; phone: string | null; handle: string | null };
+  location: string | null;
+  status: string;
+  owner: string;
+  category: "HOT" | "WARM" | "COLD" | null;
+  score: number | null;
+  confidence: number | null;
+  reason: string | null;
+  model: string | null;
+  prompt_version: string | null;
+  simulation_mode: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LeadDetail extends LeadSummary {
+  extracted_data: Record<string, unknown>;
+  activities: Array<{ type: string; detail: string; at: string }>;
+  score_history: Array<{
+    id: number;
+    score: number;
+    category: string;
+    confidence: number;
+    reason: string;
+    at: string;
+  }>;
+  bookings: Array<{
+    id: number;
+    slot_label: string;
+    meet_link: string;
+    simulated: number;
+    status: string;
+    created_at: string;
+  }>;
+  outbound: Array<{
+    id: number;
+    template: string;
+    body: string;
+    status: string;
+    created_at: string;
+  }>;
+  audit: Array<{
+    event_id: string;
+    action: string;
+    model: string;
+    prompt_version: string;
+    total_tokens: number;
+    latency_ms: number;
+    at: string;
+  }>;
+}
+
+export interface ReviewItem {
+  id: number;
+  lead_id: number;
+  reason: string;
+  state: string;
+  actor: string | null;
+  notes: string | null;
+  created_at: string | null;
+  resolved_at: string | null;
+  lead_name: string | null;
+  source: string;
+  lead_status: string;
+  category: "HOT" | "WARM" | "COLD" | null;
+  score: number | null;
+  confidence: number | null;
+  owner: string;
+  email: string | null;
+  phone: string | null;
+  handle: string | null;
+  lead_reason: string | null;
+  lead_model: string | null;
+  lead_prompt_version: string | null;
+  lead_simulation_mode: number | boolean;
+}
+
+async function req<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    cache: "no-store",
+    headers: {
+      "Content-Type": "application/json",
+      ...(init?.headers || {}),
+    },
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`${res.status} ${res.statusText}: ${text}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  getSystemStatus: () => req<SystemStatus>("/system/status"),
+  getDemoCases: () => req<DemoCase[]>("/demo-cases"),
+  submitEnquiry: (body: {
+    source: "instagram" | "website";
+    event_id: string;
+    message: string;
+    name?: string | null;
+    email?: string | null;
+    phone?: string | null;
+    handle?: string | null;
+  }) =>
+    req<EnquiryResponse>("/webhooks/enquiry", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  listLeads: (params?: { search?: string; category?: string; status?: string; source?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.search) qs.set("search", params.search);
+    if (params?.category) qs.set("category", params.category);
+    if (params?.status) qs.set("status", params.status);
+    if (params?.source) qs.set("source", params.source);
+    const query = qs.toString() ? `?${qs.toString()}` : "";
+    return req<LeadSummary[]>(`/leads${query}`);
+  },
+  getLead: (id: number) => req<LeadDetail>(`/leads/${id}`),
+  listReviews: (state?: string) => req<ReviewItem[]>(`/reviews${state ? `?state=${encodeURIComponent(state)}` : ""}`),
+  actOnReview: (
+    id: number,
+    payload: {
+      action: "accept" | "reject" | "edit" | "escalate";
+      actor: string;
+      notes: string;
+      edits?: Record<string, unknown>;
+    }
+  ) =>
+    req<{ review_state: string; status: string; category: string; score: number }>(`/reviews/${id}/action`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+};

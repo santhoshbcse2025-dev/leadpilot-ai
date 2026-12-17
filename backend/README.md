@@ -1,24 +1,17 @@
-# LeadPilot AI (backend core)
+# LeadPilot AI — Backend
 
-Capture -> Qualify -> Store -> Score -> Act, running locally in **simulation mode**:
-extraction is rule-based, not an LLM, and message delivery is simulated.
+FastAPI + Pydantic + SQLite backend for inbound lead qualification, scoring, routing, and human review.
+See the repository [README](../README.md) for full architecture, deliverables, and setup instructions.
 
-## Run
-    python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-    pip install -r requirements.txt
-    pytest -q
-    uvicorn app.main:app --reload                        # open http://127.0.0.1:8000/docs
+## Quick Run
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate   |   macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+python -m pytest -v
+uvicorn app.main:app --reload        # open http://127.0.0.1:8000/docs
+```
 
-## Assumptions
-- Hot: score >= 75 with requirement, budget and timeline. Warm: >= 45. Cold: below, or low intent / out of scope.
-- Confidence is a heuristic and is not yet calibrated. Below 0.65 goes to review.
-- At most 3 automated messages per lead in 7 days.
-- Cross-channel merge needs a shared email, phone or handle.
-- Plain sqlite3 is used instead of SQLAlchemy to keep the code small.
-
-## Not built yet
-LLM extraction with retry and repair, timeouts, clarification expiry, meeting-slot confirmation,
-review actions, rate limiting, evaluation harness, UI, documents.
-
-## AI assistance
-This code was drafted with Claude. Review it and describe your own changes here.
+## Notes
+- Configure `.env` at the repository root (`../.env`, copied from `../.env.example`) with `LEADPILOT_MODE=llm` and your provider key. Without a key, extraction runs in explicitly labelled `rules-sim-v1 (offline simulation)` mode.
+- Outbound delivery (`pipeline.send`) and Google Meet links (`booking.py`) are simulated and explicitly labelled `[SIMULATED]`.

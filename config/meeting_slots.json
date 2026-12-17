@@ -1,0 +1,11 @@
+{
+  "timezone": "Asia/Kolkata",
+  "duration_minutes": 30,
+  "simulated": true,
+  "slots": [
+    {"id": "slot-1", "label": "Thu 11:00 AM IST", "day": "thursday", "time": "11:00"},
+    {"id": "slot-2", "label": "Thu 4:00 PM IST", "day": "thursday", "time": "16:00"},
+    {"id": "slot-3", "label": "Fri 11:00 AM IST", "day": "friday", "time": "11:00"},
+    {"id": "slot-4", "label": "Fri 3:30 PM IST", "day": "friday", "time": "15:30"}
+  ]
+}

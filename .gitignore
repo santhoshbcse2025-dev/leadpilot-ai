@@ -17,3 +17,5 @@ data/kaggle/*.csv
 data/kaggle/*.zip
 models/*.keras
 models/*.h5
+models/preprocessing.json
+models/ml_metrics.json

@@ -165,8 +165,8 @@ def train_and_save(
     kaggle_csv: Path,
     models_dir: Path,
     *,
-    epochs: int = 20,
-    max_total_rows: int = 3000,
+    epochs: int = 25,
+    max_total_rows: int = 13200,
     seed: int = 42,
 ) -> dict:
     import os
@@ -282,9 +282,15 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Train Keras lead scorer on 70% Kaggle + 30% Synthetic data.")
     parser.add_argument("--kaggle-csv", default=str(ml_model.expected_kaggle_path()))
     parser.add_argument("--models-dir", default=str(ml_model.models_dir()))
-    parser.add_argument("--epochs", type=int, default=20)
+    parser.add_argument("--epochs", type=int, default=25)
+    parser.add_argument("--max-total-rows", type=int, default=13200)
     args = parser.parse_args()
-    metrics = train_and_save(Path(args.kaggle_csv), Path(args.models_dir), epochs=args.epochs)
+    metrics = train_and_save(
+        Path(args.kaggle_csv),
+        Path(args.models_dir),
+        epochs=args.epochs,
+        max_total_rows=args.max_total_rows,
+    )
     print(json.dumps(metrics, indent=2))
     return 0
 

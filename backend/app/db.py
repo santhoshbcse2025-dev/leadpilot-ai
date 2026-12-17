@@ -14,12 +14,29 @@ CREATE TABLE IF NOT EXISTS reviews(id INTEGER PRIMARY KEY, lead_id INTEGER, reas
 CREATE TABLE IF NOT EXISTS activities(lead_id INTEGER, type TEXT, detail TEXT, at TEXT);
 CREATE TABLE IF NOT EXISTS errors(id INTEGER PRIMARY KEY, ref TEXT, stage TEXT, error TEXT, at TEXT);
 CREATE TABLE IF NOT EXISTS audit(event_id TEXT, masked_input TEXT, model_output TEXT, decision TEXT,
-  action TEXT, model TEXT, rubric TEXT, at TEXT);
+  action TEXT, model TEXT, prompt_version TEXT DEFAULT 'none', prompt_tokens INTEGER DEFAULT 0,
+  completion_tokens INTEGER DEFAULT 0, total_tokens INTEGER DEFAULT 0, latency_ms REAL DEFAULT 0.0,
+  rubric TEXT, at TEXT);
 """
+
+AUDIT_EXTRA_COLUMNS = {
+    "prompt_version": "TEXT DEFAULT 'none'",
+    "prompt_tokens": "INTEGER DEFAULT 0",
+    "completion_tokens": "INTEGER DEFAULT 0",
+    "total_tokens": "INTEGER DEFAULT 0",
+    "latency_ms": "REAL DEFAULT 0.0",
+}
 
 
 def now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def _migrate(con: sqlite3.Connection) -> None:
+    cols = {r[1] for r in con.execute("PRAGMA table_info(audit)")}
+    for name, ddl in AUDIT_EXTRA_COLUMNS.items():
+        if name not in cols:
+            con.execute(f"ALTER TABLE audit ADD COLUMN {name} {ddl}")
 
 
 @contextmanager
@@ -29,6 +46,7 @@ def transaction(path: str):
     con.row_factory = sqlite3.Row
     try:
         con.executescript(SCHEMA)
+        _migrate(con)
         con.execute("BEGIN IMMEDIATE")
         yield con
         con.execute("COMMIT")

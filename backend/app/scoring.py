@@ -1,4 +1,12 @@
-"""Transparent rubric. Thresholds are assumptions to tune on development data only."""
+"""Transparent rubric. Thresholds are assumptions to tune on development data only.
+
+Conservative timeout rule (CONSERVATIVE_PENALTY = 15):
+  Per the assignment ("ask clarifying questions, and score conservatively if there is no reply"),
+  an unanswered clarification applies a -15 penalty and blocks promotion to HOT.
+  - Missing one core field (e.g. 80 -> 65) stays WARM (Follow-up Sent).
+  - Missing both budget & timeline (e.g. Priya: 55 -> 40) moves to COLD (nurture / Closed) so
+    sales capacity focuses on responsive leads; if she replies later, Closed -> Qualifying reopens.
+"""
 from .schemas import Extraction
 
 RUBRIC_VERSION = "rubric-v1"

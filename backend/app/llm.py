@@ -31,7 +31,7 @@ PROVIDER_CONFIG = {
         "base_url": "https://generativelanguage.googleapis.com/v1beta",
         "env_key": "GEMINI_API_KEY",
         "alt_env_key": "GOOGLE_API_KEY",
-        "default_model": "gemini-2.5-flash",
+        "default_model": "gemini-3.5-flash-lite",
         "style": "gemini",
     },
     "groq": {
@@ -43,7 +43,7 @@ PROVIDER_CONFIG = {
     "openrouter": {
         "base_url": "https://openrouter.ai/api/v1/chat/completions",
         "env_key": "OPENROUTER_API_KEY",
-        "default_model": "google/gemini-2.5-flash",
+        "default_model": "google/gemini-3.5-flash-lite",
         "style": "openai",
     },
     "anthropic": {
@@ -229,10 +229,11 @@ class HTTPProvider:
         if not candidates:
             raise PermanentLLMError("Gemini returned no candidates")
         parts = candidates[0].get("content", {}).get("parts") or []
-        text = "".join(p.get("text", "") for p in parts)
+        # Exclude Gemini thinking-summary parts so JSON extraction sees only final output text.
+        text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
         meta = data.get("usageMetadata") or {}
         pt = int(meta.get("promptTokenCount") or 0)
-        ct = int(meta.get("candidatesTokenCount") or 0)
+        ct = int(meta.get("candidatesTokenCount") or 0) + int(meta.get("thoughtsTokenCount") or 0)
         tt = int(meta.get("totalTokenCount") or (pt + ct))
         return LLMRawResponse(
             text=text,

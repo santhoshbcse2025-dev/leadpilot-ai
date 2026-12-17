@@ -81,7 +81,7 @@ def test_env_provider_selection_and_offline_mode(monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
     monkeypatch.setenv("GEMINI_API_KEY", "test-secret-key")
     p = llm.provider_from_env()
-    assert p is not None and p.provider == "gemini" and p.model_name == "gemini-2.5-flash"
+    assert p is not None and p.provider == "gemini" and p.model_name == "gemini-3.5-flash-lite"
 
     monkeypatch.setenv("LEADPILOT_MODE", "offline")
     assert llm.provider_from_env() is None
@@ -107,11 +107,13 @@ def test_llm_qualification_logs_model_prompt_tokens_latency(tmp_path):
 
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.headers["x-goog-api-key"] == "dummy-key"
-        return httpx.Response(200, json=_gemini_payload(valid_json, prompt_tokens=180, completion_tokens=65))
+        payload = _gemini_payload(valid_json, prompt_tokens=180, completion_tokens=65)
+        payload["candidates"][0]["content"]["parts"].insert(0, {"thought": True, "text": "Analyzing lead..."})
+        return httpx.Response(200, json=payload)
 
     provider = llm.HTTPProvider(
         "gemini",
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash-lite",
         api_key="dummy-key",
         transport=httpx.MockTransport(handler),
     )
@@ -130,7 +132,7 @@ def test_llm_qualification_logs_model_prompt_tokens_latency(tmp_path):
 
     assert res["simulation_mode"] is False
     assert (res["category"], res["action"]) == ("HOT", "start_booking")
-    assert res["model"] == "gemini-2.5-flash"
+    assert res["model"] == "gemini-3.5-flash-lite"
     assert res["prompt_version"] == "qualify-v2"
     assert res["total_tokens"] == 245
     assert res["latency_ms"] >= 0
@@ -138,7 +140,7 @@ def test_llm_qualification_logs_model_prompt_tokens_latency(tmp_path):
 
     with transaction(db_path) as con:
         audit_row = con.execute("SELECT * FROM audit").fetchone()
-    assert audit_row["model"] == "gemini-2.5-flash"
+    assert audit_row["model"] == "gemini-3.5-flash-lite"
     assert audit_row["prompt_version"] == "qualify-v2"
     assert audit_row["prompt_tokens"] == 180
     assert audit_row["completion_tokens"] == 65

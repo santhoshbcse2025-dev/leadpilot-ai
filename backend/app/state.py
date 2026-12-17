@@ -1,3 +1,15 @@
+"""Lead lifecycle state machine enforced strictly in code.
+
+Core statuses (assignment §4.1 example set):
+  New -> Qualifying -> Scored -> Follow-up Sent -> Handed Over / Closed / Opted-out
+
+Documented extensions:
+  - Awaiting Reply (from starter code): isolates leads waiting on clarification replies so the
+    24h clarification timeout job only targets unanswered clarifications.
+  - Booked (Stage 2 extension): distinguishes Hot leads who confirmed a consultation slot
+    (with simulated Meet link) from Closed (parked/nurture/resolved) leads.
+"""
+
 TRANSITIONS = {
     "New": {"Qualifying"},
     "Qualifying": {"Scored", "Handed Over"},

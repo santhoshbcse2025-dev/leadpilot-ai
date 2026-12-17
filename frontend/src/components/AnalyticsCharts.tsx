@@ -1,6 +1,7 @@
 "use client";
 
 import { AnalyticsData } from "@/lib/api";
+import { VisualGallery } from "@/components/VisualGallery";
 
 const CAT_COLORS: Record<string, string> = {
   HOT: "#10b981",
@@ -262,39 +263,133 @@ export function AnalyticsCharts({ data }: { data: AnalyticsData }) {
               </div>
 
               <div className="rounded-lg border border-slate-800 bg-navy-950 p-3 lg:col-span-2">
-                <p className="mb-2 text-[11px] font-medium text-slate-400">
-                  Training vs Validation Accuracy Curve (per Epoch)
-                </p>
-                {(() => {
-                  const acc = data.ml_metrics.history?.accuracy || [];
-                  const valAcc = data.ml_metrics.history?.val_accuracy || [];
-                  const n = Math.max(1, acc.length - 1);
-                  const toPts = (arr: number[]) =>
-                    arr
-                      .map((v, i) => `${Math.round((i / n) * 280)},${Math.round(70 - v * 60)}`)
-                      .join(" ");
-                  return (
-                    <svg viewBox="0 0 280 80" className="h-24 w-full">
-                      <polyline fill="none" stroke="#8b5cf6" strokeWidth="2" points={toPts(acc)} />
-                      {valAcc.length > 0 && (
-                        <polyline fill="none" stroke="#10b981" strokeWidth="2" points={toPts(valAcc)} />
-                      )}
-                    </svg>
-                  );
-                })()}
-                <div className="mt-1 flex gap-4 text-[10px] text-slate-400">
-                  <span className="flex items-center gap-1">
-                    <span className="h-2 w-2 rounded-full bg-violet-400" /> Train Acc
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <span className="h-2 w-2 rounded-full bg-emerald-400" /> Val Acc
-                  </span>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {/* Accuracy Curve */}
+                  <div>
+                    <p className="mb-2 text-[11px] font-medium text-slate-400">
+                      Accuracy Graph (Train vs Validation per Epoch)
+                    </p>
+                    {(() => {
+                      const acc = data.ml_metrics.history?.accuracy || [];
+                      const valAcc = data.ml_metrics.history?.val_accuracy || [];
+                      const n = Math.max(1, acc.length - 1);
+                      const toPts = (arr: number[]) =>
+                        arr
+                          .map((v, i) => `${Math.round((i / n) * 260)},${Math.round(74 - v * 64)}`)
+                          .join(" ");
+                      return (
+                        <svg viewBox="0 0 260 80" className="h-24 w-full" data-testid="accuracy-line-graph">
+                          <polyline fill="none" stroke="#8b5cf6" strokeWidth="2.2" points={toPts(acc)} />
+                          {valAcc.length > 0 && (
+                            <polyline fill="none" stroke="#10b981" strokeWidth="2.2" points={toPts(valAcc)} />
+                          )}
+                        </svg>
+                      );
+                    })()}
+                    <div className="mt-1 flex gap-4 text-[10px] text-slate-400">
+                      <span className="flex items-center gap-1">
+                        <span className="h-2 w-2 rounded-full bg-violet-400" /> Train Acc
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <span className="h-2 w-2 rounded-full bg-emerald-400" /> Val Acc
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Loss Curve */}
+                  <div>
+                    <p className="mb-2 text-[11px] font-medium text-slate-400">
+                      Binary Cross-Entropy Loss Graph (per Epoch)
+                    </p>
+                    {(() => {
+                      const loss = data.ml_metrics.history?.loss || [];
+                      const valLoss = data.ml_metrics.history?.val_loss || [];
+                      const n = Math.max(1, loss.length - 1);
+                      const maxLoss = Math.max(0.8, ...loss, ...valLoss);
+                      const toPts = (arr: number[]) =>
+                        arr
+                          .map((v, i) => `${Math.round((i / n) * 260)},${Math.round(74 - (v / maxLoss) * 64)}`)
+                          .join(" ");
+                      return (
+                        <svg viewBox="0 0 260 80" className="h-24 w-full" data-testid="loss-line-graph">
+                          <polyline fill="none" stroke="#f59e0b" strokeWidth="2.2" points={toPts(loss)} />
+                          {valLoss.length > 0 && (
+                            <polyline fill="none" stroke="#38bdf8" strokeWidth="2.2" points={toPts(valLoss)} />
+                          )}
+                        </svg>
+                      );
+                    })()}
+                    <div className="mt-1 flex gap-4 text-[10px] text-slate-400">
+                      <span className="flex items-center gap-1">
+                        <span className="h-2 w-2 rounded-full bg-amber-400" /> Train Loss
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <span className="h-2 w-2 rounded-full bg-sky-400" /> Val Loss
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Classification Performance Bar Chart + Rubric Weights Bar Chart */}
+                <div className="mt-4 grid gap-4 border-t border-slate-800/80 pt-3 sm:grid-cols-2">
+                  <div>
+                    <p className="mb-2 text-[11px] font-medium text-slate-400">
+                      Model Evaluation Bar Chart (%)
+                    </p>
+                    <div className="space-y-1.5 text-[11px]">
+                      {[
+                        { label: "Test Accuracy", val: (data.ml_metrics.test_accuracy || 0) * 100, color: "bg-emerald-500" },
+                        { label: "ROC-AUC", val: (data.ml_metrics.test_auc || 0) * 100, color: "bg-violet-500" },
+                        { label: "Precision", val: (data.ml_metrics.test_precision || 0) * 100, color: "bg-sky-500" },
+                        { label: "Recall", val: (data.ml_metrics.test_recall || 0) * 100, color: "bg-amber-500" },
+                        { label: "F1 Score", val: (data.ml_metrics.test_f1 || 0) * 100, color: "bg-indigo-400" },
+                      ].map((bar) => (
+                        <div key={bar.label} className="space-y-0.5">
+                          <div className="flex justify-between text-slate-300">
+                            <span>{bar.label}</span>
+                            <span className="font-mono">{bar.val.toFixed(1)}%</span>
+                          </div>
+                          <div className="h-1.5 overflow-hidden rounded-full bg-slate-800">
+                            <div className={`h-full rounded-full ${bar.color}`} style={{ width: `${Math.min(100, Math.round(bar.val))}%` }} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="mb-2 text-[11px] font-medium text-slate-400">
+                      Scoring Rubric Signal Weights (Max 100)
+                    </p>
+                    <div className="space-y-1.5 text-[11px]">
+                      {[
+                        { label: "Need / Service Fit", pts: 25 },
+                        { label: "Budget Signal", pts: 25 },
+                        { label: "Timeline Urgency", pts: 20 },
+                        { label: "Decision Authority", pts: 20 },
+                        { label: "Reachability + Company", pts: 10 },
+                      ].map((sig) => (
+                        <div key={sig.label} className="space-y-0.5">
+                          <div className="flex justify-between text-slate-300">
+                            <span>{sig.label}</span>
+                            <span className="font-mono">+{sig.pts} pts</span>
+                          </div>
+                          <div className="h-1.5 overflow-hidden rounded-full bg-slate-800">
+                            <div className="h-full rounded-full bg-emerald-400" style={{ width: `${(sig.pts / 25) * 100}%` }} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
           )}
         </div>
       )}
+
+      {/* 7 Generated High-Resolution Model & Architecture Visuals */}
+      <VisualGallery />
     </section>
   );
 }

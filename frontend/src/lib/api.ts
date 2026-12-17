@@ -178,6 +178,24 @@ export interface MLMetrics {
   history?: { accuracy: number[]; val_accuracy: number[]; loss: number[]; val_loss: number[] };
 }
 
+export interface TimelineItem {
+  kind: string;
+  lead_id: number | null;
+  lead_name: string;
+  lead_category: string | null;
+  lead_status: string | null;
+  title: string;
+  detail: string;
+  at: string;
+}
+
+export interface DatabaseHistoryResponse {
+  db_path: string;
+  table_counts: Record<string, number>;
+  timeline: TimelineItem[];
+  tables: Record<string, Array<Record<string, unknown>>>;
+}
+
 export interface AnalyticsData {
   total_leads: number;
   category_counts: Record<string, number>;
@@ -227,6 +245,14 @@ export const api = {
   me: () => req<{ user: AuthUser }>("/auth/me"),
   logout: () => req<{ logged_out: boolean }>("/auth/logout", { method: "POST" }),
   getMLMetrics: () => req<MLMetrics>("/ml/metrics"),
+  getHistory: (params?: { limit?: number; event_type?: string; search?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.limit) qs.set("limit", String(params.limit));
+    if (params?.event_type && params.event_type !== "all") qs.set("event_type", params.event_type);
+    if (params?.search) qs.set("search", params.search);
+    const query = qs.toString() ? `?${qs.toString()}` : "";
+    return req<DatabaseHistoryResponse>(`/history${query}`);
+  },
   getSystemStatus: () => req<SystemStatus>("/system/status"),
   getDemoCases: () => req<DemoCase[]>("/demo-cases"),
   getAnalytics: () => req<AnalyticsData>("/analytics"),

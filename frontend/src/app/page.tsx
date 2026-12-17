@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, DemoCase, EnquiryResponse } from "@/lib/api";
 import { CategoryBadge, ExtractorBadge, StatusPill } from "@/components/Badges";
+import { VisualGallery } from "@/components/VisualGallery";
 
 export default function SimulatorPage() {
   const [demos, setDemos] = useState<DemoCase[]>([]);
@@ -357,6 +358,8 @@ export default function SimulatorPage() {
           )}
         </div>
       </div>
+
+      <VisualGallery compact />
     </div>
   );
 }

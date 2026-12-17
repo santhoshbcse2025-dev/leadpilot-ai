@@ -8,7 +8,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from . import auth, booking, llm, ml_model, pipeline, reviews
+from . import auth, booking, history, llm, ml_model, pipeline, reviews
 from .auth import LoginRequest, RegisterRequest
 from .db import DatabaseWriteError, transaction
 from .ml_model import MLPredictRequest
@@ -305,3 +305,12 @@ def ml_predict(req: MLPredictRequest):
         return ml_model.predict_lead_probability(req)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=503, detail=str(exc))
+
+
+@app.get("/history")
+def database_history(
+    limit: int = Query(default=100, ge=1, le=500),
+    event_type: Optional[str] = Query(default=None),
+    search: Optional[str] = Query(default=None),
+):
+    return history.get_database_history(_db_path(), limit=limit, event_type=event_type, search=search)

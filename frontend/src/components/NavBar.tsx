@@ -9,6 +9,7 @@ const NAV_ITEMS = [
   { href: "/", label: "Lead Simulator" },
   { href: "/leads", label: "Leads CRM" },
   { href: "/reviews", label: "Human Review" },
+  { href: "/history", label: "History & DB" },
 ];
 
 export function NavBar({ user, onLogout }: { user?: AuthUser; onLogout?: () => void }) {

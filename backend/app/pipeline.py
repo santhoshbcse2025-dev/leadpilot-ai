@@ -45,11 +45,21 @@ def identities(msg: Inbound, x: Extraction) -> list[tuple[str, str]]:
     return list(dict.fromkeys(found))
 
 
-def _seen_event_lead_id(source: str, event_id: str, db_path: str) -> int | None:
+def _open_readonly_conn(db_path: str) -> sqlite3.Connection | None:
     if db_path != ":memory:" and not os.path.exists(db_path):
         return None
-    con = sqlite3.connect(db_path, timeout=5)
-    con.row_factory = sqlite3.Row
+    try:
+        con = sqlite3.connect(db_path, timeout=5)
+        con.row_factory = sqlite3.Row
+        return con
+    except sqlite3.OperationalError:
+        return None
+
+
+def _seen_event_lead_id(source: str, event_id: str, db_path: str) -> int | None:
+    con = _open_readonly_conn(db_path)
+    if con is None:
+        return None
     try:
         row = con.execute(
             "SELECT lead_id FROM events WHERE source=? AND event_id=?",
@@ -64,13 +74,12 @@ def _seen_event_lead_id(source: str, event_id: str, db_path: str) -> int | None:
 
 def _find_matching_lead_for_booking(msg: Inbound, db_path: str):
     """Look up an existing lead with active offered booking slots using inbound contact info."""
-    if db_path != ":memory:" and not os.path.exists(db_path):
-        return None
     ids = identities(msg, Extraction())
     if not ids:
         return None
-    con = sqlite3.connect(db_path, timeout=5)
-    con.row_factory = sqlite3.Row
+    con = _open_readonly_conn(db_path)
+    if con is None:
+        return None
     try:
         for kind, value in ids:
             row = con.execute(

@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: leadpilot-backend
+    runtime: docker
+    dockerfilePath: ./Dockerfile.backend
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: LEADPILOT_MODE
+        value: offline
+      - key: LLM_PROMPT_VERSION
+        value: v2
+      - key: LEADPILOT_DB
+        value: leadpilot.db

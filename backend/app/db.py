@@ -24,6 +24,9 @@ CREATE TABLE IF NOT EXISTS leads(
   clarification_count INTEGER DEFAULT 0,
   clarification_asked_at TEXT,
   offered_slots TEXT,
+  model TEXT DEFAULT 'none',
+  prompt_version TEXT DEFAULT 'none',
+  simulation_mode INTEGER DEFAULT 0,
   created_at TEXT,
   updated_at TEXT
 );
@@ -77,6 +80,7 @@ CREATE TABLE IF NOT EXISTS errors(
   resolved_at TEXT
 );
 CREATE TABLE IF NOT EXISTS audit(
+  lead_id INTEGER,
   event_id TEXT,
   masked_input TEXT,
   model_output TEXT,
@@ -102,6 +106,9 @@ MIGRATIONS = {
         "clarification_count": "INTEGER DEFAULT 0",
         "clarification_asked_at": "TEXT",
         "offered_slots": "TEXT",
+        "model": "TEXT DEFAULT 'none'",
+        "prompt_version": "TEXT DEFAULT 'none'",
+        "simulation_mode": "INTEGER DEFAULT 0",
     },
     "reviews": {
         "actor": "TEXT",
@@ -116,6 +123,7 @@ MIGRATIONS = {
         "resolved_at": "TEXT",
     },
     "audit": {
+        "lead_id": "INTEGER",
         "prompt_version": "TEXT DEFAULT 'none'",
         "prompt_tokens": "INTEGER DEFAULT 0",
         "completion_tokens": "INTEGER DEFAULT 0",

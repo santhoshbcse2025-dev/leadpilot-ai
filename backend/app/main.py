@@ -1,12 +1,14 @@
+import json
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from . import booking, pipeline, reviews
+from . import booking, llm, pipeline, reviews
 from .db import DatabaseWriteError, transaction
 from .ratelimit import RateLimiter
 from .reviews import ReviewActionRequest
@@ -152,3 +154,39 @@ def get_slots():
     with transaction(_db_path()) as con:
         avail = booking.available_slots(con, limit=len(cfg.get("slots", [])))
     return {**cfg, "available_slots": avail}
+
+
+@app.get("/demo-cases")
+def get_demo_cases():
+    repo_root = Path(__file__).resolve().parents[2]
+    demo_path = Path(os.getenv("LEADPILOT_DEMO_CASES", str(repo_root / "config" / "demo_cases.json")))
+    if not demo_path.is_file():
+        return []
+    return json.loads(demo_path.read_text(encoding="utf-8"))
+
+
+@app.get("/system/status")
+def system_status():
+    try:
+        prov = llm.provider_from_env()
+    except llm.LLMConfigError as exc:
+        return {
+            "mode": "misconfigured",
+            "provider": None,
+            "model": None,
+            "prompt_version": os.getenv("LLM_PROMPT_VERSION", "v2"),
+            "detail": str(exc),
+        }
+    if prov is None:
+        return {
+            "mode": "offline_simulation",
+            "provider": "rules-sim",
+            "model": "rules-sim-v1 (offline simulation)",
+            "prompt_version": "rules-sim-v1",
+        }
+    return {
+        "mode": "llm",
+        "provider": prov.provider,
+        "model": prov.model_name,
+        "prompt_version": os.getenv("LLM_PROMPT_VERSION", "v2"),
+    }

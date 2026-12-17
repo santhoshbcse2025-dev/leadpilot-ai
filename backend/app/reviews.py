@@ -40,7 +40,8 @@ def list_reviews(db_path: str, state_filter: str | None = None) -> list[dict]:
     with transaction(db_path) as con:
         query = (
             "SELECT r.*, l.name AS lead_name, l.source, l.status AS lead_status, l.category, "
-            "l.score, l.confidence, l.owner, l.email, l.phone, l.handle, l.reason AS lead_reason "
+            "l.score, l.confidence, l.owner, l.email, l.phone, l.handle, l.reason AS lead_reason, "
+            "l.model AS lead_model, l.prompt_version AS lead_prompt_version, l.simulation_mode AS lead_simulation_mode "
             "FROM reviews r JOIN leads l ON l.id = r.lead_id"
         )
         params: tuple = ()
@@ -188,9 +189,10 @@ def apply_action(
         detail = f"review#{review_id} {req.action} by {req.actor}" + (f" ({safe_notes})" if safe_notes else "")
         con.execute("INSERT INTO activities VALUES(?,?,?,?)", (lead_id, f"review_{req.action}", detail, ts))
         con.execute(
-            "INSERT INTO audit(event_id,masked_input,model_output,decision,action,model,prompt_version,"
-            "prompt_tokens,completion_tokens,total_tokens,latency_ms,rubric,at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO audit(lead_id,event_id,masked_input,model_output,decision,action,model,prompt_version,"
+            "prompt_tokens,completion_tokens,total_tokens,latency_ms,rubric,at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
+                lead_id,
                 f"review:{review_id}",
                 safe_notes,
                 guardrails.mask(facts.model_dump_json()),

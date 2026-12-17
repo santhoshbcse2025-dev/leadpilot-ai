@@ -191,14 +191,15 @@ def _handle_extraction_failure(
         norm_handle = msg.handle.strip().lower().lstrip("@") if msg.handle else None
         con.execute(
             "UPDATE leads SET name=COALESCE(?, name), email=COALESCE(?, email), phone=COALESCE(?, phone), "
-            "handle=COALESCE(?, handle), status=?, updated_at=? WHERE id=?",
-            (msg.name, msg.email, msg.phone, norm_handle, status, ts, lead_id),
+            "handle=COALESCE(?, handle), status=?, model=?, prompt_version=?, simulation_mode=0, updated_at=? WHERE id=?",
+            (msg.name, msg.email, msg.phone, norm_handle, status, exc.model, exc.prompt_version, ts, lead_id),
         )
         con.execute("INSERT INTO activities VALUES(?,?,?,?)", (lead_id, action, safe_reason, ts))
         con.execute(
-            "INSERT INTO audit(event_id,masked_input,model_output,decision,action,model,prompt_version,"
-            "prompt_tokens,completion_tokens,total_tokens,latency_ms,rubric,at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO audit(lead_id,event_id,masked_input,model_output,decision,action,model,prompt_version,"
+            "prompt_tokens,completion_tokens,total_tokens,latency_ms,rubric,at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
+                lead_id,
                 msg.event_id,
                 guardrails.mask(msg.message),
                 exc.masked_raw or "{}",
@@ -228,6 +229,12 @@ def _handle_extraction_failure(
         "completion_tokens": exc.usage.completion_tokens,
         "total_tokens": exc.usage.total_tokens,
         "latency_ms": exc.latency_ms,
+        "workflow_trace": [
+            {"step": "Capture", "status": "ok", "detail": f"{msg.source}:{msg.event_id}"},
+            {"step": "Guardrails", "status": "ok", "detail": f"injection_detected={injected}"},
+            {"step": "Qualification", "status": "error", "detail": f"{exc.model} ({exc.prompt_version}): {safe_reason}"},
+            {"step": "Error Queue & Review", "status": "handed_over", "detail": f"status={status}, action={action}"},
+        ],
     }
 
 
@@ -352,9 +359,10 @@ def _process_booking_confirmation(
             "confidence": lead["confidence"],
         }
         con.execute(
-            "INSERT INTO audit(event_id,masked_input,model_output,decision,action,model,prompt_version,"
-            "prompt_tokens,completion_tokens,total_tokens,latency_ms,rubric,at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO audit(lead_id,event_id,masked_input,model_output,decision,action,model,prompt_version,"
+            "prompt_tokens,completion_tokens,total_tokens,latency_ms,rubric,at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
+                lead_id,
                 msg.event_id,
                 guardrails.mask(msg.message),
                 json.dumps({"selected_slot": matched_slot["id"]}),
@@ -392,6 +400,12 @@ def _process_booking_confirmation(
         "reason": detail,
         "injection_detected": False,
         "sensitive": None,
+        "workflow_trace": [
+            {"step": "Capture", "status": "ok", "detail": f"{msg.source}:{msg.event_id}"},
+            {"step": "Slot Matcher", "status": "ok", "detail": f"Matched {booking_rec['slot_label']}"},
+            {"step": "Booking", "status": "ok", "detail": f"{booking_rec['meet_link']} [SIMULATED]"},
+            {"step": "State", "status": "ok", "detail": f"status={status}, action={action}"},
+        ],
     }
 
 
@@ -616,7 +630,7 @@ def _process(
             "UPDATE leads SET name=?, email=COALESCE(?, email), phone=COALESCE(?, phone), "
             "handle=COALESCE(?, handle), location=COALESCE(?, location), status=?, category=?, "
             "score=?, confidence=?, reason=?, extracted=?, clarification_count=?, "
-            "clarification_asked_at=?, offered_slots=?, updated_at=? WHERE id=?",
+            "clarification_asked_at=?, offered_slots=?, model=?, prompt_version=?, simulation_mode=?, updated_at=? WHERE id=?",
             (
                 facts.name,
                 lead_email,
@@ -632,6 +646,9 @@ def _process(
                 clarification_count,
                 clarification_asked_at,
                 offered_slots_json,
+                model_used,
+                prompt_ver,
+                1 if simulation_mode else 0,
                 ts,
                 lead_id,
             ),
@@ -640,9 +657,10 @@ def _process(
             _record_score_history(con, lead_id, msg.event_id, s, ts)
         con.execute("INSERT INTO activities VALUES(?,?,?,?)", (lead_id, action, s["reason"], ts))
         con.execute(
-            "INSERT INTO audit(event_id,masked_input,model_output,decision,action,model,prompt_version,"
-            "prompt_tokens,completion_tokens,total_tokens,latency_ms,rubric,at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO audit(lead_id,event_id,masked_input,model_output,decision,action,model,prompt_version,"
+            "prompt_tokens,completion_tokens,total_tokens,latency_ms,rubric,at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
+                lead_id,
                 msg.event_id,
                 guardrails.mask(msg.message),
                 guardrails.mask(audit_payload),
@@ -658,6 +676,26 @@ def _process(
                 ts,
             ),
         )
+    trace = [
+        {"step": "Capture & Idempotency", "status": "ok", "detail": f"{msg.source}:{msg.event_id}"},
+        {
+            "step": "Guardrails",
+            "status": "flagged" if (opt_out or sensitive or injected) else "ok",
+            "detail": f"opt_out={opt_out}, sensitive={sensitive or 'none'}, injection_detected={injected}",
+        },
+        {
+            "step": "Extractor / Model",
+            "status": "ok",
+            "detail": f"{model_used} ({prompt_ver}, {usage.total_tokens} tok, {latency_ms}ms)",
+        },
+        {"step": "CRM Dedupe & Merge", "status": "ok", "detail": f"lead_id={lead_id}, matches={len(matches)}"},
+        {
+            "step": "Rubric Scoring",
+            "status": "ok",
+            "detail": f"{s['category']} ({s['score']}/100, conf {s['confidence']})",
+        },
+        {"step": "Routing", "status": "ok", "detail": f"status={status}, action={action}"},
+    ]
     return {
         "lead_id": lead_id,
         "action": action,
@@ -673,6 +711,7 @@ def _process(
         "total_tokens": usage.total_tokens,
         "latency_ms": latency_ms,
         "repair_attempted": repair_attempted,
+        "workflow_trace": trace,
         **decision,
     }
 
@@ -792,9 +831,10 @@ def expire_clarifications(
             _record_score_history(con, lead_id, f"timeout:{lead_id}", s, ts)
             con.execute("INSERT INTO activities VALUES(?,?,?,?)", (lead_id, action, s["reason"], ts))
             con.execute(
-                "INSERT INTO audit(event_id,masked_input,model_output,decision,action,model,prompt_version,"
-                "prompt_tokens,completion_tokens,total_tokens,latency_ms,rubric,at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO audit(lead_id,event_id,masked_input,model_output,decision,action,model,prompt_version,"
+                "prompt_tokens,completion_tokens,total_tokens,latency_ms,rubric,at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
+                    lead_id,
                     f"clarify_timeout:{lead_id}",
                     "",
                     guardrails.mask(facts.model_dump_json()),
@@ -906,6 +946,7 @@ def list_leads(
         rows = [dict(r) for r in con.execute(q, params)]
         for r in rows:
             r["contact"] = {"email": r.get("email"), "phone": r.get("phone"), "handle": r.get("handle")}
+            r["simulation_mode"] = bool(r.get("simulation_mode"))
         return rows
 
 
@@ -916,6 +957,7 @@ def get_lead_detail(lead_id: int, db_path: str) -> dict | None:
             return None
         data = dict(lead)
         data["contact"] = {"email": data.get("email"), "phone": data.get("phone"), "handle": data.get("handle")}
+        data["simulation_mode"] = bool(data.get("simulation_mode"))
         data["extracted_data"] = json.loads(data.get("extracted") or "{}")
         data["activities"] = [
             dict(r) for r in con.execute("SELECT * FROM activities WHERE lead_id=? ORDER BY at ASC", (lead_id,))
@@ -934,5 +976,8 @@ def get_lead_detail(lead_id: int, db_path: str) -> dict | None:
         ]
         data["events"] = [
             dict(r) for r in con.execute("SELECT * FROM events WHERE lead_id=? ORDER BY received_at ASC", (lead_id,))
+        ]
+        data["audit"] = [
+            dict(r) for r in con.execute("SELECT * FROM audit WHERE lead_id=? ORDER BY at ASC", (lead_id,))
         ]
         return data
